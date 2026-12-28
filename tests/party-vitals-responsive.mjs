@@ -158,4 +158,69 @@ const selectedRows2 = renderer.root.findAll(el => el.type === 'button' && typeof
 assert.equal(selectedRows2.length, 1);
 assert.ok(selectedRows2[0].findAll(el => el.type === 'strong' && el.children.includes('Kaelen')).length > 0, 'Updating focusCharacterId switches selection to Kaelen');
 
-console.log('PASS party vitals responsive, Option B aesthetics, and character deep-link tests');
+// Test 7: Compact DM stat card is the default view with quick HP, conditions, edit details, and full sheet access
+assert.ok(appContent.includes('stat card`'), 'App.tsx party card aria-label must reference the stat card destination');
+
+const textOf = node => typeof node === 'string' ? node : (Array.isArray(node?.children) ? node.children.map(textOf).join('') : '');
+const statCard = renderer.root.findByProps({ role: 'region', 'aria-label': 'Kaelen stat card' });
+assert.ok(statCard, 'Selecting a player renders the compact DM stat card by default');
+
+// Quick HP subtract and add
+await act(async () => {
+  renderer.root.findByProps({ 'aria-label': 'Adjust HP amount' }).props.onChange({ target: { value: '5' } });
+});
+await act(async () => {
+  renderer.root.findByProps({ 'aria-label': 'Subtract 5 HP' }).props.onClick();
+});
+assert.equal(JSON.parse(store.get('wf-characters:TestCamp')).find(c => c.id === 'pc-1').hp, 29, 'Quick HP subtract updates saved HP');
+
+await act(async () => {
+  renderer.root.findByProps({ 'aria-label': 'Add 1 HP' }).props.onClick();
+});
+assert.equal(JSON.parse(store.get('wf-characters:TestCamp')).find(c => c.id === 'pc-1').hp, 30, 'Quick HP add with empty delta adds 1 HP');
+
+// Quick condition add & remove
+const addCondBtn = statCard.findAll(el => el.type === 'button' && textOf(el).includes('Condition'))[0];
+await act(async () => { addCondBtn.props.onClick(); });
+const proneBtn = renderer.root.findAll(el => el.type === 'button' && el.props.role === 'menuitem' && textOf(el) === 'Prone')[0];
+assert.ok(proneBtn, 'Condition picker shows DND conditions');
+await act(async () => { proneBtn.props.onClick(); });
+assert.deepEqual(JSON.parse(store.get('wf-characters:TestCamp')).find(c => c.id === 'pc-1').conditions, ['Prone'], 'Adding condition persists to character record');
+
+await act(async () => {
+  renderer.root.findByProps({ 'aria-label': 'Remove Prone condition' }).props.onClick();
+});
+assert.deepEqual(JSON.parse(store.get('wf-characters:TestCamp')).find(c => c.id === 'pc-1').conditions, [], 'Removing condition persists to character record');
+
+// Edit details & Full sheet secondary access
+const editBtn = renderer.root.findAll(el => el.type === 'button' && textOf(el).includes('Edit details'))[0];
+await act(async () => { editBtn.props.onClick(); });
+assert.ok(renderer.root.findByProps({ 'aria-label': 'Character name' }), 'Edit details opens editable profile fields');
+
+const fullSheetBtn = renderer.root.findAll(el => el.type === 'button' && textOf(el).includes('Full sheet'))[0];
+await act(async () => { fullSheetBtn.props.onClick(); });
+assert.ok(renderer.root.findAll(el => el.type === 'button' && String(el.props?.className || '').includes('char-section-toggle')).length === 9, 'Full sheet remains accessible as secondary view');
+
+// Unset optional fields render em-dash rather than invented 10
+store.set('wf-characters:TestCamp', JSON.stringify([
+  { id: 'npc-1', name: 'Mirel', kind: 'NPC', role: 'Archivist', portrait: '', personality: '', motivation: '', relationships: '', notes: 'Knows the vault key\nSecond line detail', hp: 12, initiative: 1 },
+]));
+let renderer2;
+await act(async () => {
+  renderer2 = TestRenderer.create(React.createElement(CampaignTools, {
+    page: 'Characters & NPCs',
+    campaign: 'TestCamp',
+    campaignLabel: 'TestCamp',
+    onStart: () => {},
+    onUpdate: () => {},
+    activeEncounterId: '',
+    battleActive: false,
+    notify: () => {},
+  }));
+});
+const npcCard = renderer2.root.findByProps({ role: 'region', 'aria-label': 'Mirel stat card' });
+assert.ok(textOf(npcCard).includes('—'), 'Unset AC / PP show unset marker instead of invented default');
+assert.ok(textOf(npcCard).includes('Knows the vault key'), 'DM note preview shows first line');
+assert.ok(!textOf(npcCard).includes('Second line detail'), 'Second line stays collapsed behind More toggle');
+
+console.log('PASS party vitals responsive, Option B aesthetics, character deep-link, and DM stat card tests');

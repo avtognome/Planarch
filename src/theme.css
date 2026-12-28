@@ -301,6 +301,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .scene-empty-state h3{margin:0;font-size:var(--type-section);font-weight:600;color:var(--text)}
 .scene-info-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--panel-alt);color:var(--accent);font-size:var(--type-label);font-weight:400;margin-left:8px;vertical-align:middle}
 .modal input,.modal textarea,.modal select{background:var(--input-bg)!important;opacity:1}
+.mixer-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mixer-title-row h2{margin:0}
+.mixer-modified-dot{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:9999px;border:1px solid var(--accent);background:var(--accent-subtle);color:var(--accent);font-size:var(--type-label);font-weight:600}
+.mixer-save-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mixer-save-row button{flex:1 1 auto;justify-content:center}
+.mixer-music-master{margin-top:10px}
+.mixer-yt-btn{width:100%;justify-content:center;margin-top:10px}
+.mixer-local-player{margin-top:10px}
+.scene-audio-source{display:flex;flex-direction:column;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-alt)}
+.scene-audio-label{font-size:var(--type-label);font-weight:600;color:var(--muted)}
+.scene-audio-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.scene-audio-hint{margin:0;font-size:var(--type-label);color:var(--muted)}
+.scene-local-upload{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.scene-local-upload small{font-size:var(--type-label);color:var(--text)}
+.toast-undo-btn{margin-left:10px;padding:4px 10px}
+.studio-console .layer{flex-wrap:wrap;gap:6px 10px}
+.studio-console .layer .layer-content{flex:1 1 160px;min-width:0}
+.studio-console .layer .layer-content .between>span{max-width:none!important}
+.studio-console .layer>.inline{margin-left:auto}
 @media(max-width:950px){
   .studio-grid.mixer-collapsed{grid-template-columns:1fr!important}
   .studio-console.collapsed{position:static;flex-direction:row;justify-content:center;padding:8px 12px}

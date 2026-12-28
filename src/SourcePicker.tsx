@@ -16,11 +16,12 @@ type Props = {
   initialLink?: string;
   initialName?: string;
   categories?: string[];
+  embedded?: boolean;
   onAdd: (selection: SourceSelection) => void;
   notify: (text: string) => void;
 };
 
-export default function SourcePicker({ apiKey, initialLink = '', initialName = '', categories = [], onAdd, notify }: Props) {
+export default function SourcePicker({ apiKey, initialLink = '', initialName = '', categories = [], embedded = false, onAdd, notify }: Props) {
   const [name, setName] = useState(initialName);
   const [link, setLink] = useState(initialLink);
   const [category, setCategory] = useState('');
@@ -74,11 +75,13 @@ export default function SourcePicker({ apiKey, initialLink = '', initialName = '
   };
 
   return <>
-    <h2>Add an atmosphere source</h2>
-    <p>YouTube sources can be loaded into either mixer deck and played together. Spotify links are matched to a full YouTube version, so no Spotify artwork is embedded.</p>
-    <label>Scene title<input autoFocus aria-label="Scene title" value={name} onChange={event => setName(event.target.value)} placeholder="Rainy tavern · evening" /></label>
-    <label>Source link<input aria-label="Source link" value={link} onChange={event => { setLink(event.target.value); setMatches([]); setMessage(''); setTrackQuery(''); setYoutubeLink(''); }} placeholder="YouTube video / playlist or Spotify link" /></label>
-    <label>Scene category<select aria-label="Scene category" value={category} onChange={event => setCategory(event.target.value)}><option value="">Uncategorized</option>{categories.map(tag => <option key={tag} value={tag}>{tag}</option>)}</select></label>
+    {!embedded && <>
+      <h2>Add an atmosphere source</h2>
+      <p>YouTube sources can be loaded into either mixer deck and played together. Spotify links are matched to a full YouTube version, so no Spotify artwork is embedded.</p>
+      <label>Scene title<input autoFocus aria-label="Scene title" value={name} onChange={event => setName(event.target.value)} placeholder="Rainy tavern · evening" /></label>
+    </>}
+    <label>Source link<input autoFocus={embedded} aria-label="Source link" value={link} onChange={event => { setLink(event.target.value); setMatches([]); setMessage(''); setTrackQuery(''); setYoutubeLink(''); }} placeholder="YouTube video / playlist or Spotify link" /></label>
+    {!embedded && <label>Scene category<select aria-label="Scene category" value={category} onChange={event => setCategory(event.target.value)}><option value="">Uncategorized</option>{categories.map(tag => <option key={tag} value={tag}>{tag}</option>)}</select></label>}
     <label className="checkbox-field"><input type="checkbox" aria-label="Include the current ambience layer mix" checked={keepMix} onChange={event => setKeepMix(event.target.checked)} />Include the current ambience layer mix</label>
     {spotify ? <div className="music-matching">
       <div className="inline"><Music size={16} /><h3>Spotify → YouTube</h3></div>

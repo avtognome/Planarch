@@ -148,13 +148,12 @@ await act(async () => {
 const trackNumsAfterDelete = appRoot.findAll(el => el.props?.className && typeof el.props.className === 'string' && el.props.className.includes('layer-track-num'));
 assert.equal(trackNumsAfterDelete.length, 4, 'Track numbers should return to 4 after deleting a layer');
 
-// 3. Verify Music channel inside .source-panel, custom local audio controls, no "Mix autosaved locally", and collapsible Live Mixer
-const sourcePanel = appRoot.find(el => typeof el.props?.className === 'string' && el.props.className.split(/\s+/).includes('source-panel'));
-const musicSliderInSource = sourcePanel.findByProps({ 'aria-label': 'Music volume' });
-assert.ok(musicSliderInSource, 'Music volume slider must be inside .source-panel');
-
-const customLocalPlayer = sourcePanel.findByProps({ 'aria-label': 'Custom local audio controls' });
-assert.ok(customLocalPlayer, 'Custom local audio controls must exist in .source-panel');
+// 3. Verify Music channel inside Live Mixer, no separate .source-panel, no "Mix autosaved locally", and collapsible Live Mixer
+assert.equal(appRoot.findAll(el => typeof el.props?.className === 'string' && el.props.className.split(/\s+/).includes('source-panel')).length, 0, 'Separate .source-panel must be removed');
+const mixerPanel = appRoot.find(el => typeof el.props?.className === 'string' && el.props.className.includes('studio-console'));
+const musicSliderInMixer = mixerPanel.findByProps({ 'aria-label': 'Music volume' });
+assert.ok(musicSliderInMixer, 'Music volume slider must live inside Live Mixer');
+assert.ok(mixerPanel.findAllByType('button').some(b => String(b.children).includes('Save as new scene')), 'Save as new scene button must exist in Live Mixer');
 
 const autosavedNote = appRoot.findAll(el => typeof el.props?.children === 'string' && el.props.children.includes('Mix autosaved locally'));
 assert.equal(autosavedNote.length, 0, '"Mix autosaved locally" text must be removed');

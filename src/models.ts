@@ -1,5 +1,5 @@
 export type Ruleset='2014'|'2024';
-export type Combatant={id:string,name:string,role:'Player'|'Monster',hp:number,maxHp:number,initiative:number,modifier:number,conditions:string,concentration:string,cr?:string,xp?:number,reference?:{id:string,name:string},turnState?:'ready'|'delayed'};
+export type Combatant={id:string,name:string,role:'Player'|'Monster',hp:number,maxHp:number,initiative:number,modifier:number,conditions:string,concentration:string,cr?:string,xp?:number,reference?:{id:string,name:string},turnState?:'ready'|'delayed',sourceCharacterId?:string,exhaustionLevel?:number};
 export type Encounter={id:string,name:string,description:string,environment:string,difficulty:string,ruleset?:Ruleset,partyLevel:number,partySize:number,members:Combatant[],status:'Prepared'|'Completed'};
 
 export type AbilityName = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';

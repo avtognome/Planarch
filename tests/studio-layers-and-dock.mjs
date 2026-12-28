@@ -198,32 +198,33 @@ savedScenes = JSON.parse(store.get('wf-custom'));
 assert.equal(savedScenes.length, 1, 'Editing custom scene updates in place');
 assert.equal(savedScenes[0].desc, 'Revised camp description.');
 
-await act(async () => { appRoot.findByProps({ 'aria-label': 'Edit The Drowned Coast' }).props.onClick({ stopPropagation() {} }); });
-await act(async () => { appRoot.findByProps({ 'aria-label': 'Scene name' }).props.onChange({ target: { value: 'Drowned Coast Remix' } }); });
+// Add a second custom scene and verify bulk selection & remove confirmation
+await act(async () => { appRoot.findByProps({ 'aria-label': 'Add scene' }).props.onClick(); });
+await act(async () => { appRoot.findByProps({ 'aria-label': 'Scene name' }).props.onChange({ target: { value: 'Harbor Fog' } }); });
 await act(async () => { appRoot.findByProps({ 'aria-label': 'Save scene' }).props.onClick({ stopPropagation() {} }); });
 await act(async () => {});
 savedScenes = JSON.parse(store.get('wf-custom'));
-assert.equal(savedScenes.length, 2, 'Editing bundled scene creates custom copy');
-assert.ok(JSON.parse(store.get('wf-hidden-builtin-scenes')).includes('builtin:the-drowned-coast'), 'Editing bundled scene hides original by ID');
+assert.equal(savedScenes.length, 2, 'Adding second custom scene persists both scenes');
 
 await act(async () => { appRoot.findByProps({ 'aria-label': 'Remove Moonlit Camp' }).props.onClick({ stopPropagation() {} }); });
 assert.ok(appRoot.findByProps({ 'aria-label': 'Confirm remove Moonlit Camp' }), 'Custom remove asks for confirmation');
 await act(async () => { appRoot.findByProps({ 'aria-label': 'Confirm remove Moonlit Camp' }).props.onClick({ stopPropagation() {} }); });
 assert.equal(JSON.parse(store.get('wf-custom')).some(item => item.name === 'Moonlit Camp'), false, 'Confirmed custom remove deletes one scene');
 
-const bundledRemove = appRoot.findByProps({ 'aria-label': 'Remove Whispers in the Pines' });
-await act(async () => { bundledRemove.props.onClick({ stopPropagation() {} }); });
-assert.ok(JSON.parse(store.get('wf-hidden-builtin-scenes')).includes('builtin:whispers-in-the-pines'), 'Bundled remove hides scene by ID');
-const restoreDefaults = appRoot.findByProps({ 'aria-label': 'Restore default scenes' });
-await act(async () => { restoreDefaults.props.onClick({ stopPropagation() {} }); });
-assert.deepEqual(JSON.parse(store.get('wf-hidden-builtin-scenes')), [], 'Restore defaults reveals bundled scenes');
-
 assert.equal(addSceneButton.props.className.includes('scene-touch-target'), true, 'Add scene meets changed-control touch target styling');
-const loadedCards = appRoot.findAll(el => typeof el.props?.className === 'string' && el.props.className.includes('scene-card') && el.props.className.includes('chosen'));
 await act(async () => { appRoot.findAll(el => el.props?.['aria-label'] === 'Toggle scene multi-select')[0].props.onClick({ stopPropagation() {} }); });
 await act(async () => { appRoot.findByProps({ className: 'bulk-actions-bar inline between' }).findAllByType('button').find(button => button.children.includes('Select all'))?.props.onClick({ stopPropagation() {} }); });
 await act(async () => { appRoot.findByProps({ className: 'bulk-actions-bar inline between' }).findAllByType('button').find(button => String(button.children).includes('Delete selected'))?.props.onClick({ stopPropagation() {} }); });
 assert.ok(appRoot.findAll(el => typeof el.props?.className === 'string' && el.props.className.includes('bulk-actions-bar')).length, 'Bulk selection controls render with ID-based state');
 assert.ok(appRoot.findAll(el => typeof el.props?.className === 'string' && el.props.className.includes('scene-card') && el.props.className.includes('chosen')).length === 1, 'Scene mutations retain one valid active selection');
 
-console.log('✓ Atmosphere Studio Dynamic Layers & Scene Library tests passed!');
+// Verify right-edge vertical rail on collapse
+const expandBtns = appRoot.findAll(el => el.props?.['aria-label'] === 'Expand live mixer');
+if (expandBtns.length) {
+  await act(async () => { expandBtns[0].props.onClick(); });
+}
+await act(async () => { appRoot.findByProps({ 'aria-label': 'Collapse live mixer' }).props.onClick(); });
+assert.ok(appRoot.findByProps({ className: 'mixer-rail-controls' }), 'Collapsed live mixer renders vertical rail controls');
+await act(async () => { appRoot.findByProps({ 'aria-label': 'Expand live mixer' }).props.onClick(); });
+
+console.log('✓ Atmosphere Studio Dynamic Layers, User Library & Mixer Rail tests passed!');

@@ -91,8 +91,8 @@ for (const pageName of campaignPages) {
 await navigateTo('Atmosphere Studio');
 const studioEyebrow = root.find(el => typeof el.props?.className === 'string' && el.props.className.includes('campaign-hero-eyebrow'));
 assert.equal(studioEyebrow.props.children, 'Sagara', 'Atmosphere Studio eyebrow must equal active campaignLabel');
-const studioBadges = root.findAll(el => typeof el.props?.className === 'string' && el.props.className.includes('badge') && el.props.className.includes('subtle') && typeof el.props?.children === 'string' && el.props.children.includes('Campaign + global'));
-assert.ok(studioBadges.length > 0, 'Atmosphere Studio in-content badge "Campaign + global" must still exist');
+const studioBadges = root.findAll(el => typeof el.props?.className === 'string' && el.props.className.includes('badge') && el.props.className.includes('subtle') && typeof el.props?.children === 'string' && el.props.children.includes('Your library'));
+assert.ok(studioBadges.length > 0, 'Atmosphere Studio in-content badge "Your library" must exist');
 
 // In-content badges still present: Session notes on Dashboard journal
 await navigateTo('Dashboard');

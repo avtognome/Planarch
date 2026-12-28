@@ -49,9 +49,13 @@ assert.equal(findSceneIndexById(records, 'missing'), 0, 'missing selection falls
 assert.equal(findSceneIndexById([], 'missing'), -1, 'empty library has no valid selection');
 
 const appSource = fs.readFileSync('src/App.tsx', 'utf8');
-assert.match(appSource, /id: 'builtin:the-drowned-coast'/, 'bundled scene identity is explicit and independent of display name');
+assert.doesNotMatch(appSource, /id: 'builtin:the-drowned-coast'/, 'built-in scene library is removed');
 assert.doesNotMatch(appSource, /selectedSceneNames/, 'bulk selection stores stable scene IDs, not names');
 assert.match(appSource, /selectedSceneIds\.has\(s\.id!\)/, 'bulk checkbox state resolves by scene ID');
-assert.match(appSource, /baseVisibleBuiltinScenes\.length \|\| normalizedCustom\.length \? baseVisibleBuiltinScenes : scenes/, 'library restores bundled visibility instead of activating hidden fallback');
+assert.match(appSource, /wf-scene-categories/, 'scene categories are persisted and user-editable');
 
-console.log('PASS scene library identity and mutation helpers');
+const themeSource = fs.readFileSync('src/theme.css', 'utf8');
+assert.doesNotMatch(themeSource, /\.studio-console\.collapsed\{[^}]*order:\s*-1/, 'collapsed live mixer must not jump to the top of the page');
+assert.match(themeSource, /\.studio-grid\.mixer-collapsed\{grid-template-columns:minmax\(0,1fr\) 52px/, 'collapsed live mixer renders as a right-edge vertical rail');
+
+console.log('PASS scene library identity, editable categories, and mixer rail checks');

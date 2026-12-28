@@ -27,7 +27,13 @@ export default function CombatTracker({ battle, setBattle, battleTitle, battleAc
   const [hpDrafts, setHpDrafts] = useState<Record<string, string>>({});
   const [initDrafts, setInitDrafts] = useState<Record<string, string>>({});
   const [customConditions, setCustomConditions] = useState<Record<string, string>>({});
-  const [exhaustionLevels, setExhaustionLevels] = useState<Record<string, number>>({});
+  const getExhaustionLevel = (member: Combatant) => {
+    const match = splitConditions(member.conditions).find(item => conditionName(item) === 'Exhaustion');
+    const level = match ? Number(match.match(/\s+(\d+)$/)?.[1]) : NaN;
+    if (Number.isFinite(level) && level >= 1 && level <= 6) return level;
+    if (typeof member.exhaustionLevel === 'number' && member.exhaustionLevel >= 1 && member.exhaustionLevel <= 6) return member.exhaustionLevel;
+    return 1;
+  };
   const [dragging, setDragging] = useState('');
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [lastDelta, setLastDelta] = useState(0);
@@ -346,8 +352,14 @@ export default function CombatTracker({ battle, setBattle, battleTitle, battleAc
           <summary aria-label={`Manage conditions for ${member.name}`}>Conditions</summary>
           <div className="condition-popover">
             <strong>Official conditions</strong>
-            <div>{DND_CONDITIONS.map(condition => <button key={condition} className={splitConditions(member.conditions).some(item => conditionName(item) === condition) ? 'selected' : ''} onClick={() => condition === 'Exhaustion' ? changeCondition(member, `Exhaustion ${exhaustionLevels[member.id] || 1}`) : changeCondition(member, condition)}>{condition}</button>)}</div>
-            <label>Exhaustion level<select aria-label={`Exhaustion level for ${member.name}`} value={exhaustionLevels[member.id] || 1} onChange={event => setExhaustionLevels(values => ({ ...values, [member.id]: Number(event.target.value) }))}>{[1, 2, 3, 4, 5, 6].map(level => <option key={level}>{level}</option>)}</select></label>
+            <div>{DND_CONDITIONS.map(condition => <button key={condition} className={splitConditions(member.conditions).some(item => conditionName(item) === condition) ? 'selected' : ''} onClick={() => condition === 'Exhaustion' ? changeCondition(member, `Exhaustion ${getExhaustionLevel(member)}`) : changeCondition(member, condition)}>{condition}</button>)}</div>
+            <label>Exhaustion level<select aria-label={`Exhaustion level for ${member.name}`} value={getExhaustionLevel(member)} onChange={event => {
+              const level = Number(event.target.value);
+              const hasExhaustion = splitConditions(member.conditions).some(item => conditionName(item) === 'Exhaustion');
+              const nextConditions = hasExhaustion ? setCondition(member.conditions, `Exhaustion ${level}`) : member.conditions;
+              if (hasExhaustion) pushHistory(`Set ${member.name} exhaustion to ${level}`);
+              setBattle(members => members.map(item => item.id === member.id ? { ...item, exhaustionLevel: level, conditions: nextConditions } : item));
+            }}>{[1, 2, 3, 4, 5, 6].map(level => <option key={level}>{level}</option>)}</select></label>
             <label>Custom<input aria-label={`Custom condition for ${member.name}`} value={customConditions[member.id] || ''} onChange={event => setCustomConditions(values => ({ ...values, [member.id]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter') { changeCondition(member, event.currentTarget.value.trim()); setCustomConditions(values => ({ ...values, [member.id]: '' })); } }} placeholder="Add custom condition" /></label>
             <button className="secondary" disabled={!customConditions[member.id]?.trim()} onClick={() => { changeCondition(member, customConditions[member.id]); setCustomConditions(values => ({ ...values, [member.id]: '' })); }}>Add custom</button>
           </div>

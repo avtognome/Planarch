@@ -155,7 +155,7 @@ function Encounters({ campaign, onStart, onUpdate, activeEncounterId, battleActi
             </details>
           </div>
         ))}
-      </div><div className="inline wrap encounter-add-row"><button className="primary" onClick={openCompendiumPicker}><BookOpen size={14} />Add from compendium</button><details className="add-participant-menu"><summary className="secondary">+ Custom / Party</summary><div className="add-participant-popover"><button type="button" onClick={e => { addMember('Monster'); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Plus size={14} />Add monster</button><button type="button" onClick={e => { addMember('Player'); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Plus size={14} />Add player</button><button type="button" disabled={!characters.some(c => c.kind === 'Player')} onClick={e => { update({ members: [...item.members, ...characters.filter(c => c.kind === 'Player').map(c => ({ id: uid(), name: c.name, role: 'Player' as const, hp: c.hp, maxHp: c.hp, initiative: 10, modifier: c.initiative, conditions: '', concentration: '' }))] }); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Users size={14} />Add campaign players</button></div></details></div><div className="editor-actions"><button className="primary" disabled={!item.members.length || !item.name.trim()} onClick={() => onStart(item)}><Play size={16} />Run encounter</button>{battleActive && activeEncounterId === item.id && <button className="secondary update-encounter-button" onClick={() => onUpdate(item)}><Save size={15} />Update active encounter</button>}<button className="secondary" onClick={() => { const copy = { ...item, id: uid(), name: item.name + ' (copy)', members: item.members.map(m => ({ ...m, id: uid() })) }; setItems([...items, copy]); setSelected(copy.id) ;}}><Copy size={14} />Duplicate</button><DeleteButton label="encounter" onDelete={() => { setItems(items.filter(e => e.id !== item.id)); setSelected(''); notify('Encounter deleted') ;}} /></div></section> : <section className="record-editor"><Empty title="No encounter selected" text="Select or create an encounter." /></section>}</div>{pickerOpen && (compendiumMeta || homebrewMonsters.length > 0) && <CompendiumMonsterModal generation={compendiumMeta?.generation} indexEntries={compendiumMeta?.index} homebrewRecords={homebrewMonsters} onAdd={combatants => { if (item) { update({ members: [...item.members, ...combatants] }); notify(`Added ${combatants.length} monster(s) to encounter`); } }} onClose={() => setPickerOpen(false)} />}<CompendiumDrawer open={Boolean(referenceFocus)} focus={referenceFocus} campaign={campaign} onClose={() => setReferenceFocus('')} /></>;
+      </div><div className="inline wrap encounter-add-row"><button className="primary" onClick={openCompendiumPicker}><BookOpen size={14} />Add from compendium</button><details className="add-participant-menu"><summary className="secondary">+ Custom / Party</summary><div className="add-participant-popover"><button type="button" onClick={e => { addMember('Monster'); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Plus size={14} />Add monster</button><button type="button" onClick={e => { addMember('Player'); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Plus size={14} />Add player</button><button type="button" disabled={!characters.some(c => c.kind === 'Player')} onClick={e => { update({ members: [...item.members, ...characters.filter(c => c.kind === 'Player').map(c => ({ id: uid(), sourceCharacterId: c.id, name: c.name, role: 'Player' as const, hp: c.hp, maxHp: c.maxHp ?? c.hp, initiative: 10, modifier: c.initiative, conditions: '', concentration: '' }))] }); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Users size={14} />Add campaign players</button></div></details></div><div className="editor-actions"><button className="primary" disabled={!item.members.length || !item.name.trim()} onClick={() => onStart(item)}><Play size={16} />Run encounter</button>{battleActive && activeEncounterId === item.id && <button className="secondary update-encounter-button" onClick={() => onUpdate(item)}><Save size={15} />Update active encounter</button>}<button className="secondary" onClick={() => { const copy = { ...item, id: uid(), name: item.name + ' (copy)', members: item.members.map(m => ({ ...m, id: uid() })) }; setItems([...items, copy]); setSelected(copy.id) ;}}><Copy size={14} />Duplicate</button><DeleteButton label="encounter" onDelete={() => { setItems(items.filter(e => e.id !== item.id)); setSelected(''); notify('Encounter deleted') ;}} /></div></section> : <section className="record-editor"><Empty title="No encounter selected" text="Select or create an encounter." /></section>}</div>{pickerOpen && (compendiumMeta || homebrewMonsters.length > 0) && <CompendiumMonsterModal generation={compendiumMeta?.generation} indexEntries={compendiumMeta?.index} homebrewRecords={homebrewMonsters} onAdd={combatants => { if (item) { update({ members: [...item.members, ...combatants] }); notify(`Added ${combatants.length} monster(s) to encounter`); } }} onClose={() => setPickerOpen(false)} />}<CompendiumDrawer open={Boolean(referenceFocus)} focus={referenceFocus} campaign={campaign} onClose={() => setReferenceFocus('')} /></>;
 }
 
 function formatSigned(value: number) {
@@ -176,6 +176,18 @@ function CharacterStatCard({
   const [hpDelta, setHpDelta] = useState('');
   const [conditionOpen, setConditionOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const conditionPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!conditionOpen || typeof document === 'undefined' || !document.addEventListener) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (conditionPickerRef.current && !conditionPickerRef.current.contains(event.target as Node)) {
+        setConditionOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [conditionOpen]);
 
   const hasMaxHp = typeof character.maxHp === 'number' && character.maxHp > 0;
   const effectiveMaxHp = hasMaxHp ? character.maxHp! : Math.max(1, character.hp);
@@ -335,7 +347,7 @@ function CharacterStatCard({
           </span>
         ))}
         {availableConditions.length > 0 && (
-          <div className="dm-condition-picker-wrap">
+          <div className="dm-condition-picker-wrap" ref={conditionPickerRef}>
             <button
               type="button"
               className="dm-condition-add"

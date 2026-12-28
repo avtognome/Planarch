@@ -247,13 +247,22 @@ export default function CombatTracker({ battle, setBattle, battleTitle, battleAc
     setCommandOpen(false);
   };
 
+  const executeCommandRef = useRef<(raw?: string) => void>(() => {});
+  executeCommandRef.current = executeCommand;
+
   useEffect(() => {
     const open = () => { setCommandOpen(true); setTimeout(() => commandInput.current?.focus(), 0); };
+    const exec = (event: Event) => {
+      const detail = (event as CustomEvent<{ command?: string }>).detail;
+      if (detail?.command) executeCommandRef.current(detail.command);
+    };
     window.addEventListener('archeron-command-open', open);
     window.addEventListener('planarch-command-open', open);
+    window.addEventListener('archeron-command-exec', exec);
     return () => {
       window.removeEventListener('archeron-command-open', open);
       window.removeEventListener('planarch-command-open', open);
+      window.removeEventListener('archeron-command-exec', exec);
     };
   }, []);
 
@@ -343,23 +352,26 @@ export default function CombatTracker({ battle, setBattle, battleTitle, battleAc
             <button className="secondary" disabled={!customConditions[member.id]?.trim()} onClick={() => { changeCondition(member, customConditions[member.id]); setCustomConditions(values => ({ ...values, [member.id]: '' })); }}>Add custom</button>
           </div>
         </details>
-        <div className="row-order-actions">
-          <button className="icon-button" aria-label={`Move ${member.name} up`} disabled={index === 0} onClick={() => move(member.id, -1)} title="Move up"><ChevronUp size={14} /></button>
-          <button className="icon-button" aria-label={`Move ${member.name} down`} disabled={index === battle.length - 1} onClick={() => move(member.id, 1)} title="Move down"><ChevronDown size={14} /></button>
-          <button className={`icon-button ${member.turnState === 'ready' ? 'selected' : ''}`} aria-label={`Ready action for ${member.name}`} title="Ready action" onClick={() => toggleReady(member.id)}><ShieldCheck size={14} /></button>
-          <button className="icon-button" aria-label={`Delay turn for ${member.name}`} title="Delay one place" disabled={index === battle.length - 1} onClick={() => delay(member.id)}><SkipForward size={14} /></button>
-          <button className="icon-button" aria-label={`Roll initiative for ${member.name}`} title="Roll only this combatant" onClick={() => roll(member.id)}><Dices size={14} /></button>
-          {member.reference && <button className="icon-button" aria-label={`Open ${member.name} stat block`} onClick={() => { setDrawerFocus(member.reference!.id); setDrawerOpen(true); }}><BookOpen size={14} /></button>}
-          {member.role === 'Monster' && <button className="icon-button" aria-label={`Duplicate ${member.name}`} title="Duplicate and roll newcomer" onClick={() => duplicate(member.id)}><CopyPlus size={14} /></button>}
-          <button className="icon-button danger-text" aria-label={`Remove ${member.name} from combat`} onClick={() => remove(member.id)} title="Remove"><Trash2 size={14} /></button>
-        </div>
+        {member.reference && <button className="icon-button" aria-label={`Open ${member.name} stat block`} title="Open stat block" onClick={() => { setDrawerFocus(member.reference!.id); setDrawerOpen(true); }}><BookOpen size={14} /></button>}
+        <details className="row-overflow-menu">
+          <summary className="icon-button row-overflow-trigger" aria-label={`More actions for ${member.name}`} title="More actions"><MoreHorizontal size={15} /></summary>
+          <div className="row-overflow-popover">
+            <button type="button" aria-label={`Move ${member.name} up`} disabled={index === 0} onClick={e => { move(member.id, -1); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><ChevronUp size={14} />Move up</button>
+            <button type="button" aria-label={`Move ${member.name} down`} disabled={index === battle.length - 1} onClick={e => { move(member.id, 1); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><ChevronDown size={14} />Move down</button>
+            <button type="button" className={member.turnState === 'ready' ? 'selected' : ''} aria-label={`Ready action for ${member.name}`} onClick={e => { toggleReady(member.id); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><ShieldCheck size={14} />{member.turnState === 'ready' ? 'Clear ready' : 'Ready action'}</button>
+            <button type="button" aria-label={`Delay turn for ${member.name}`} disabled={index === battle.length - 1} onClick={e => { delay(member.id); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><SkipForward size={14} />Delay turn</button>
+            <button type="button" aria-label={`Roll initiative for ${member.name}`} onClick={e => { roll(member.id); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Dices size={14} />Roll initiative</button>
+            {member.role === 'Monster' && <button type="button" aria-label={`Duplicate ${member.name}`} onClick={e => { duplicate(member.id); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><CopyPlus size={14} />Duplicate</button>}
+            <button type="button" className="danger-text" aria-label={`Remove ${member.name} from combat`} onClick={e => { remove(member.id); (e?.currentTarget?.closest?.('details') as HTMLDetailsElement | null)?.removeAttribute('open'); }}><Trash2 size={14} />Remove</button>
+          </div>
+        </details>
       </div>
     </motion.div>;
   };
 
   return <>
     <div className="between encounter-title"><div><span className="eyebrow">{battleActive ? 'LIVE ENCOUNTER' : 'ENCOUNTER TRACKER'}</span><h3>{battleActive ? battleTitle : 'No encounter running'}</h3></div>{battleActive && <span className="round-medallion">ROUND <strong>{round}</strong></span>}</div>
-    {battle.length ? <><motion.div layout className="combat-list">{standing.map(row)}</motion.div>{defeated.length > 0 && <details className="defeated-list"><summary><X size={13} />{defeated.length} defeated</summary><div className="combat-list">{defeated.map(row)}</div></details>}<div className="combat-footer"><button className="secondary small" onClick={onOpenEncounters}><Plus size={14} />Manage roster</button><div className="inline"><button className="secondary" onClick={onEnd}>End encounter</button><button className="primary" disabled={!battleActive} onClick={nextTurn}>Next turn <SkipForward size={15} /></button></div></div></> : <div className="combat-empty"><Swords size={28} /><p>Start an encounter, then manage HP and initiative here without restarting the round.</p><button className="primary" onClick={onOpenEncounters}><Plus size={15} />Open encounters</button></div>}
+    {battle.length ? <><motion.div layout className="combat-list">{standing.map(row)}</motion.div>{defeated.length > 0 && <details className="defeated-list"><summary><X size={13} />{defeated.length} defeated</summary><div className="combat-list">{defeated.map(row)}</div></details>}<div className="combat-footer"><button className="secondary small" onClick={onOpenEncounters}><Plus size={14} />Manage roster</button></div></> : <div className="combat-empty"><Swords size={28} /><p>Start an encounter, then manage HP and initiative here without restarting the round.</p><button className="primary" onClick={onOpenEncounters}><Plus size={15} />Open encounters</button></div>}
 
     {commandOpen && <div className="command-backdrop" onClick={() => setCommandOpen(false)}><div className="command-palette" role="dialog" aria-modal="true" aria-label="Session command palette" onClick={event => event.stopPropagation()}><div className="command-input"><Command size={17} /><input ref={commandInput} autoFocus aria-label="Session command" value={command} onChange={event => setCommand(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') executeCommand(); if (event.key === 'Escape') setCommandOpen(false); }} placeholder="Goblin -7, Mira +5, Orc poisoned, roll 2d6+3…" /><kbd>Enter</kbd></div><div className="command-results">{commandSuggestions.map(item => <button key={item.command} onClick={() => executeCommand(item.command)}><strong>{item.label}</strong><small>{item.command}</small></button>)}</div><footer>Commands also support “Mira concentration Bless” and any custom condition.</footer></div></div>}
     <CompendiumDrawer open={drawerOpen} focus={drawerFocus} campaign={campaign} onClose={() => setDrawerOpen(false)} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, ExternalLink, Music2, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, Music2, Pause, Play, SlidersHorizontal, Video, VideoOff, X } from 'lucide-react';
 import type { Scene } from './sources';
 
 type Player = {
@@ -8,7 +8,20 @@ type Player = {
   pauseVideo: () => void;
   stopVideo: () => void;
   setVolume: (value: number) => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
 };
+
+function formatDeckTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const padded = String(secs).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(mins).padStart(2, '0')}:${padded}` : `${mins}:${padded}`;
+}
 type PlayerEvent = { data: number };
 type PlayerOptions = {
   videoId?: string;
@@ -97,6 +110,10 @@ function Deck({
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [seeking, setSeeking] = useState(false);
+  const [seekDraft, setSeekDraft] = useState(0);
   const scene = sources.find(item => item.source?.identity === sourceId);
   const identity = scene?.source?.identity || '';
 
@@ -105,6 +122,10 @@ function Deck({
     setReady(false);
     setPlaying(false);
     setError('');
+    setCurrentTime(0);
+    setDuration(0);
+    setSeeking(false);
+    setSeekDraft(0);
     player.current?.destroy();
     player.current = null;
     onPlayer(null);
@@ -137,12 +158,24 @@ function Deck({
             if (cancelled) return;
             player.current = created;
             created.setVolume(effective);
+            const initialTime = created.getCurrentTime?.();
+            const initialDuration = created.getDuration?.();
+            if (typeof initialTime === 'number' && Number.isFinite(initialTime)) setCurrentTime(initialTime);
+            if (typeof initialDuration === 'number' && Number.isFinite(initialDuration) && initialDuration > 0) {
+              setDuration(initialDuration);
+            }
             setReady(true);
             onPlayer(created);
           },
           onStateChange: event => {
             if (cancelled) return;
             setPlaying(event.data === YT.PlayerState.PLAYING);
+            const nextTime = created.getCurrentTime?.();
+            const nextDuration = created.getDuration?.();
+            if (typeof nextTime === 'number' && Number.isFinite(nextTime)) setCurrentTime(nextTime);
+            if (typeof nextDuration === 'number' && Number.isFinite(nextDuration) && nextDuration > 0) {
+              setDuration(nextDuration);
+            }
           },
           onError: () => setError('This video cannot be played in the embedded mixer.'),
         },
@@ -160,6 +193,31 @@ function Deck({
   useEffect(() => {
     if (ready) player.current?.setVolume(Math.round(effective));
   }, [effective, ready]);
+
+  useEffect(() => {
+    if (!ready || !playing || seeking) return;
+    const sync = () => {
+      const instance = player.current;
+      if (!instance) return;
+      const nextTime = instance.getCurrentTime?.();
+      const nextDuration = instance.getDuration?.();
+      if (typeof nextTime === 'number' && Number.isFinite(nextTime)) setCurrentTime(nextTime);
+      if (typeof nextDuration === 'number' && Number.isFinite(nextDuration) && nextDuration > 0) {
+        setDuration(nextDuration);
+      }
+    };
+    sync();
+    const timer = window.setInterval(sync, 500);
+    return () => window.clearInterval(timer);
+  }, [ready, playing, seeking]);
+
+  const maxSeek = Math.max(duration, 0);
+  const displayTime = seeking ? seekDraft : Math.min(currentTime, maxSeek || currentTime);
+  const commitSeek = (seconds: number) => {
+    setSeeking(false);
+    setCurrentTime(seconds);
+    player.current?.seekTo?.(seconds, true);
+  };
 
   const toggle = () => {
     if (!player.current) return;
@@ -184,6 +242,37 @@ function Deck({
       <div className={`youtube-player-shell ${identity ? '' : 'empty'}`}>
         {identity ? <div ref={host} /> : <><Music2 size={27} /><span>Load a source from the scene library</span></>}
       </div>
+      <div className={`youtube-deck-seek ${!ready || maxSeek <= 0 ? 'disabled' : ''}`}>
+        <input
+          aria-label={`YouTube deck ${label} seek`}
+          type="range"
+          min={0}
+          max={maxSeek > 0 ? Math.ceil(maxSeek) : 1}
+          step={1}
+          disabled={!ready || maxSeek <= 0}
+          value={maxSeek > 0 ? Math.min(Math.round(displayTime), Math.ceil(maxSeek)) : 0}
+          onPointerDown={() => {
+            setSeeking(true);
+            setSeekDraft(currentTime);
+          }}
+          onChange={e => {
+            const val = +e.target.value;
+            setSeeking(true);
+            setSeekDraft(val);
+          }}
+          onPointerUp={e => commitSeek(+e.currentTarget.value)}
+          onKeyUp={e => {
+            if (seeking) commitSeek(+e.currentTarget.value);
+          }}
+          onBlur={() => {
+            if (seeking) commitSeek(seekDraft);
+          }}
+        />
+        <div className="youtube-deck-times">
+          <span>{formatDeckTime(displayTime)}</span>
+          <span>{maxSeek > 0 ? formatDeckTime(maxSeek) : '--:--'}</span>
+        </div>
+      </div>
       {error && <small className="youtube-mixer-error">{error}</small>}
       <div className="youtube-deck-controls">
         <button className="youtube-transport" disabled={!ready} aria-label={`${playing ? 'Pause' : 'Play'} deck ${label}`} onClick={toggle}>
@@ -205,11 +294,22 @@ function Deck({
 }
 
 const STORAGE_POS_KEY = 'wf-youtube-mixer-pos';
+const STORAGE_COMPACT_KEY = 'wf-youtube-mixer-compact';
 
 export default function YouTubeMixer(props: YouTubeMixerProps) {
   const players = useRef<{ A: Player | null; B: Player | null }>({ A: null, B: null });
   const dockRef = useRef<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [compact, setCompact] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_COMPACT_KEY);
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {
+      // ignore storage errors in restricted environments
+    }
+    return true;
+  });
   const [position, setPosition] = useState<{ x: number; y: number } | null>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_POS_KEY);
@@ -241,6 +341,15 @@ export default function YouTubeMixer(props: YouTubeMixerProps) {
   const playBoth = () => {
     players.current.A?.playVideo();
     players.current.B?.playVideo();
+  };
+  const toggleCompact = () => {
+    setCompact(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STORAGE_COMPACT_KEY, String(next));
+      } catch {}
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -306,7 +415,7 @@ export default function YouTubeMixer(props: YouTubeMixerProps) {
   return (
     <aside
       ref={dockRef}
-      className={`youtube-mixer-dock ${collapsed ? 'collapsed' : ''}`}
+      className={`youtube-mixer-dock ${collapsed ? 'collapsed' : ''} ${compact ? 'compact' : ''}`}
       style={dockStyle}
       aria-label="YouTube two-channel mixer"
     >
@@ -327,6 +436,15 @@ export default function YouTubeMixer(props: YouTubeMixerProps) {
           </button>
           <button className="icon-button" aria-label="Pause both YouTube decks" onClick={pauseBoth}>
             <Pause size={15} />
+          </button>
+          <button
+            className={`icon-button ${!compact ? 'active' : ''}`}
+            aria-label={compact ? 'Show video previews' : 'Hide video previews'}
+            aria-pressed={!compact}
+            title={compact ? 'Show video previews' : 'Hide video previews'}
+            onClick={toggleCompact}
+          >
+            {compact ? <VideoOff size={15} /> : <Video size={15} />}
           </button>
           <button
             className="icon-button"
